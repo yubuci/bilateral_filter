@@ -42,3 +42,26 @@ def bilateral_gray_naive(image, sigma_domain, sigma_range, radius = None):
             output[i,j]= np.sum(bilateral_w *window)/np.sum(bilateral_w) #output with normalization
     
     return output
+
+def bilateral_gray(img, sigma_domain, sigma_range, radius = None):
+
+    if radius is None:
+        radius = int(np.ceil(2 * sigma_domain))
+
+    c = gaussian_kernel(sigma_domain, radius)
+    padded = np.pad(img, radius, mode = "reflect")
+    r, co = img.shape
+
+    numerator = np.zeros((r, co))
+    denominator = np.zeros((r, co))
+
+    for dy in range(-radius, radius + 1):
+        for dx in range(-radius, radius + 1):
+
+            shifted = padded[radius + dy : radius + dy + r, radius + dx : radius + dx + co]
+            s = np.exp(-((shifted - img) ** 2) / (2 * sigma_range ** 2))
+            w = c[dy + radius, dx + radius] * s
+            numerator += w * shifted
+            denominator += w
+
+    return numerator / denominator
