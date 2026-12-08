@@ -172,3 +172,33 @@ def iterate(fn, img, n, **kwargs):
     for _ in range(n):
         out = fn(out, **kwargs)
     return out
+
+#K6 - bilateral filter with lut (look-up table) optimization - Yusuf Burak Cinoğlu
+def bilateral_gray_lut(img, sigma_domain, sigma_range, radius=None):
+    # The LUT only works if the image has integer gray values in [0, 255]
+    assert np.all(img == np.round(img)) and img.min() >= 0 and img.max() <= 255
+
+    if radius is None:
+        radius = int(np.ceil(2 * sigma_domain))
+
+    c = gaussian_kernel(sigma_domain, radius)
+    padded = np.pad(img, radius, mode="reflect")
+    r, co = img.shape
+
+    # Precompute s once for every possible difference (-255 ... 255)
+    diffs = np.arange(-255, 256)
+    table = np.exp(-(diffs ** 2) / (2 * sigma_range ** 2))
+
+    numerator = np.zeros((r, co))
+    denominator = np.zeros((r, co))
+
+    for dy in range(-radius, radius + 1):
+        for dx in range(-radius, radius + 1):
+            shifted = padded[radius + dy : radius + dy + r, radius + dx : radius + dx + co]
+            index = (shifted - img).astype(int) + 255  # difference -> position in the table
+            s = table[index]
+            w = c[dy + radius, dx + radius] * s
+            numerator += w * shifted
+            denominator += w
+
+    return numerator / denominator
