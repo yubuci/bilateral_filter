@@ -4,7 +4,8 @@ Question: at a red/blue edge, which filter keeps the in-between "purple band" na
     (a) input  (b) Gaussian  (c) bilateral on R, G, B separately  (d) bilateral in CIE-Lab
 
 How to run (from the repo root, inside .venv):
-    python -m src.color_experiments          -> saves figures + table into docs/e4/
+    python -m src.color_experiments          -> runs E4 and E5, saves into docs/e4/ and docs/e5/
+    python -m src.color_experiments e5       -> only E5
 In the notebook (Ogrenci 3 merges it):
     from src.color_experiments import run_e4
     results = run_e4()                       # shows the figures and prints the table
@@ -12,6 +13,8 @@ In the notebook (Ogrenci 3 merges it):
 Every number in the slides/report comes from run_e4(), so it is reproducible (fixed seeds).
 """
 import os
+import sys
+import time
 
 import cv2  # only cv2.filter2D (generic convolution, allowed by the brief)
 import matplotlib.pyplot as plt
@@ -19,7 +22,7 @@ import numpy as np
 from skimage import data
 from skimage.color import rgb2lab
 
-from .bilateral import gaussian_kernel, bilateral_rgb_separate, bilateral_lab
+from .bilateral import gaussian_kernel, bilateral_rgb_separate, bilateral_lab, iterate
 from .utils import make_color_edge
 
 # ---------------------------------------------------------------------------
@@ -172,6 +175,128 @@ def run_e4(save_dir="docs/e4", show=True):
     return widths
 
 
+# =============================================================================
+# E5 - Iteration (paper Fig. 7): repeating the Lab bilateral filter flattens
+# regions into uniform color patches while edges stay sharp -> cartoon look.
+# =============================================================================
+
+PARAMS_E5 = {
+    "sigma_d": 3,          # same values as the paper's Fig. 7
+    "sigma_r_lab": 10,     # Delta E
+    "n_iter": 5,
+}
+
+# Images and crops. Crop = (row0, row1, col0, col1), a zoom for the slides.
+E5_IMAGES = {
+    "astronaut": (30, 230, 140, 340),   # the face: flat patches are easiest to see here
+    "coffee": (60, 260, 130, 330),      # cup rim + saucer + wood texture
+}
+
+
+def count_colors(img_rgb):
+    """Number of distinct colors, after rounding to 8-bit (like a saved image).
+
+    Fewer colors = more pixels share exactly the same color = flatter patches.
+    Note: plain blurring ALSO lowers this number (it averages noise away), so
+    always read it together with the pictures, which show whether edges survived.
+    """
+    pixels = np.clip(np.round(img_rgb), 0, 255).astype(np.uint8).reshape(-1, 3)
+    # unique ROWS (axis=0) = unique (R, G, B) triples, not unique single numbers
+    return len(np.unique(pixels, axis=0))
+
+
+def run_e5(save_dir="docs/e5", show=True):
+    """Run E5 on astronaut and coffee. Returns {image: [colors after 0..n passes]}."""
+    p = PARAMS_E5
+    os.makedirs(save_dir, exist_ok=True)
+    counts = {}
+    seconds_per_pass = {}
+
+    for name, (r0, r1, c0, c1) in E5_IMAGES.items():
+        img = getattr(data, name)().astype(np.float64)   # e.g. data.astronaut()
+
+        # Apply the filter one pass at a time (this is exactly what iterate()
+        # does), so we can record the color count and keep the result after
+        # pass 1 and after pass n.
+        history = [count_colors(img)]
+        out = img
+        start = time.perf_counter()
+        for k in range(1, p["n_iter"] + 1):
+            out = bilateral_lab(out, p["sigma_d"], p["sigma_r_lab"])
+            history.append(count_colors(out))
+            if k == 1:
+                one_pass = out
+        seconds_per_pass[name] = (time.perf_counter() - start) / p["n_iter"]
+        counts[name] = history
+
+        # Contrast: Gaussian applied n times = one Gaussian with sigma_d * sqrt(n).
+        # It only gets blurrier; edges disappear. Here iterate() does the loop.
+        gauss_n = iterate(gaussian_rgb, img, p["n_iter"], sigma_d=p["sigma_d"])
+
+        panels = {
+            "input": img,
+            "bilateral Lab, 1 pass": one_pass,
+            f"bilateral Lab, {p['n_iter']} passes": out,
+            f"Gaussian, {p['n_iter']} passes": gauss_n,
+        }
+        fig = _plot_row(panels, f"E5: {name} (sigma_d={p['sigma_d']}, sigma_r={p['sigma_r_lab']} Delta E)")
+        fig.savefig(os.path.join(save_dir, f"e5_{name}.png"), dpi=120)
+
+        zoom = {k: v[r0:r1, c0:c1] for k, v in panels.items()}
+        fig = _plot_row(zoom, f"E5: {name}, zoomed")
+        fig.savefig(os.path.join(save_dir, f"e5_{name}_zoom.png"), dpi=120)
+
+    # Color count vs number of passes, one line per image.
+    fig, ax = plt.subplots(figsize=(6, 4))
+    for name, history in counts.items():
+        ax.plot(range(len(history)), history, marker="o", label=name)
+    ax.set_xlabel("number of bilateral passes")
+    ax.set_ylabel("distinct colors (8-bit RGB)")
+    ax.set_title("E5: colors left after each pass")
+    ax.grid(alpha=0.3)
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(os.path.join(save_dir, "e5_color_count.png"), dpi=120)
+
+    # Table in Markdown, ready for the report.
+    n = p["n_iter"]
+    lines = ["| Image | " + " | ".join(f"{k} passes" for k in range(n + 1)) + " | change | s/pass |",
+             "|---|" + "---|" * (n + 3)]
+    for name, history in counts.items():
+        change = 100 * (history[-1] - history[0]) / history[0]
+        lines.append(f"| {name} | " + " | ".join(f"{c:,}" for c in history)
+                     + f" | {change:+.0f} % | {seconds_per_pass[name]:.1f} |")
+    lines += ["", "Parameters: " + ", ".join(f"{k}={v}" for k, v in p.items())
+              + ". Colors = unique (R,G,B) after rounding to 8-bit."]
+    table = "\n".join(lines)
+    with open(os.path.join(save_dir, "e5_color_counts.md"), "w", encoding="utf-8") as f:
+        f.write(table + "\n")
+    print(table)
+
+    if show:
+        plt.show()
+    else:
+        plt.close("all")
+    return counts
+
+
+def _plot_row(panels, title):
+    """Helper: one row of images with titles (used by E5)."""
+    fig, axes = plt.subplots(1, len(panels), figsize=(4 * len(panels), 4.4))
+    for ax, (name, img) in zip(axes, panels.items()):
+        ax.imshow(np.clip(img, 0, 255).astype(np.uint8))
+        ax.set_title(name)
+        ax.axis("off")
+    fig.suptitle(title)
+    fig.tight_layout()
+    return fig
+
+
 if __name__ == "__main__":
     # Running as a script: just save, don't open windows.
-    run_e4(show=False)
+    # "python -m src.color_experiments e5" runs only E5; no argument runs both.
+    which = sys.argv[1:] or ["e4", "e5"]
+    if "e4" in which:
+        run_e4(show=False)
+    if "e5" in which:
+        run_e5(show=False)
