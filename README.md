@@ -105,7 +105,7 @@ Figure 7. Details: [`docs/e4/`](docs/e4/README.md) and [`docs/e5/`](docs/e5/READ
 bilateral_filter/
 ├── bilateral_filter.ipynb   # main notebook: method, experiments, results
 ├── requirements.txt         # packages
-├── images/                  # our own test images (cat.jpeg)
+├── images/                  # our own test images 
 ├── src/                     # filter functions used by the notebook
 ├── tests/                   # unit tests (pytest)
 └── docs/                    # saved figures and result tables
@@ -121,7 +121,7 @@ bilateral_filter/
 
 | Member | Work |
 | --- | --- |
-|Yusuf Burak Cinoğlu ([@yubuci](https://github.com/yubuci)) | Gray filter: kernel, naive, vectorized and LUT versions; tests; Figure 1; cat experiment; OpenCV comparison |
+|Yusuf Burak Cinoğlu ([@yubuci](https://github.com/yubuci)) | Gray filter: kernel, naive, vectorized and LUT versions; tests; Figure 1s; cat experiment; OpenCV comparison |
 |Yusuf Canbaş ([@Scribebash](https://github.com/Scribebash))| Color filter: RGB-separate and CIE-Lab versions, iteration; color tests; experiments E4 and E5 |
 |Yavuz Selim Satır ([@yavuzselimsatr](https://github.com/yavuzselimsatr))| Baselines (Gaussian, median), PSNR/SSIM, parameter experiments, notebook integration |
 
