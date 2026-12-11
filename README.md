@@ -121,9 +121,9 @@ bilateral_filter/
 
 | Member | Work |
 | --- | --- |
-| Öğrenci 1 ([@yubuci](https://github.com/yubuci)) | Gray filter: kernel, naive, vectorized and LUT versions; tests; Figure 1; cat experiment; OpenCV comparison |
-| Öğrenci 2 (Yusuf Canbaş) | Color filter: RGB-separate and CIE-Lab versions, iteration; color tests; experiments E4 and E5 |
-| Öğrenci 3 ([NAME]) | Baselines (Gaussian, median), PSNR/SSIM, parameter experiments, notebook integration |
+|Yusuf Burak Cinoğlu ([@yubuci](https://github.com/yubuci)) | Gray filter: kernel, naive, vectorized and LUT versions; tests; Figure 1; cat experiment; OpenCV comparison |
+|Yusuf Canbaş ([@Scribebash](https://github.com/Scribebash))| Color filter: RGB-separate and CIE-Lab versions, iteration; color tests; experiments E4 and E5 |
+|Yavuz Selim Satır ([@yavuzselimsatr](https://github.com/yavuzselimsatr))| Baselines (Gaussian, median), PSNR/SSIM, parameter experiments, notebook integration |
 
 The use of AI tools is disclosed in detail in our final report.
 
