@@ -16,13 +16,13 @@ import os
 import sys
 import time
 
-import cv2  # only cv2.filter2D (generic convolution, allowed by the brief)
 import matplotlib.pyplot as plt
 import numpy as np
 from skimage import data
 from skimage.color import rgb2lab
 
-from .bilateral import gaussian_kernel, bilateral_rgb_separate, bilateral_lab, iterate
+from .baselines import gaussian_filter
+from .bilateral import bilateral_rgb_separate, bilateral_lab, iterate
 from .utils import make_color_edge
 
 # ---------------------------------------------------------------------------
@@ -47,13 +47,11 @@ BLUE = (0, 0, 255)
 def gaussian_rgb(img_rgb, sigma_d, radius=None):
     """Plain Gaussian smoothing of each channel (the domain filter alone, Eq. 1-2).
 
-    Built from OUR gaussian_kernel (normalized to sum 1) + cv2.filter2D, not
-    cv2.GaussianBlur. TODO: switch to Ogrenci 3's baselines.py when it exists,
-    so the whole project uses one Gaussian baseline.
+    Uses the project's one Gaussian baseline, baselines.gaussian_filter: OUR
+    gaussian_kernel normalized to sum 1 + cv2.filter2D (not cv2.GaussianBlur),
+    so E4/E5 and E6 compare against exactly the same Gaussian.
     """
-    k = gaussian_kernel(sigma_d, radius)
-    k = k / k.sum()  # weights must sum to 1, otherwise brightness changes
-    return cv2.filter2D(img_rgb, -1, k, borderType=cv2.BORDER_REFLECT_101)
+    return gaussian_filter(img_rgb, sigma_d, radius)
 
 
 def _rgb_to_lab(img_rgb):
